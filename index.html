@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="ar" dir="rtl" class="scroll-smooth">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <meta name="color-scheme" content="dark light" />
+    <script>
+      try {
+        var saved = localStorage.getItem('elgazar-theme');
+        var theme = saved === 'light' || saved === 'dark' ? saved : 'dark';
+        document.documentElement.dataset.theme = theme;
+        document.documentElement.style.colorScheme = theme;
+        var meta = document.querySelector('meta[name="color-scheme"]');
+        if (meta) meta.setAttribute('content', theme);
+      } catch (e) {
+        document.documentElement.dataset.theme = 'dark';
+      }
+    </script>
+
+    <title>أحمد الجزار | تصميم الكتب والمناهج وتطوير المواقع والتطبيقات</title>
+    <meta
+      name="description"
+      content="معرض الأعمال الرسمي للمصمم والمطور أحمد الجزار — تصميم وإخراج الكتب والمذكرات التعليمية، وبناء المواقع والمنصات التعليمية والتطبيقات المتكاملة بهوية تحريرية فاخرة."
+    />
+    <meta name="theme-color" content="#090C12" />
+
+    <!-- Official Brand Favicon & Apple Touch Icon -->
+    <link rel="icon" type="image/svg+xml" href="/assets/brand/logo-mark.svg" />
+    <link rel="icon" type="image/png" href="/assets/brand/logo-mark.png" />
+    <link rel="apple-touch-icon" href="/assets/brand/logo-mark.png" />
+
+    <!-- Open Graph / WhatsApp & Facebook Rich Share Preview -->
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="ar_AR" />
+    <meta property="og:site_name" content="أحمد الجزار | التصميم والمنصات التعليمية" />
+    <meta
+      property="og:title"
+      content="أحمد الجزار — إخراج الكتب والمناهج وبناء المنصات والتطبيقات"
+    />
+    <meta
+      property="og:description"
+      content="منظومة متكاملة من غلاف الكتاب والمذكرة وحتى المنصة التعليمية والتطبيق، بتصميم عربي أصيل وتجهيز احترافي."
+    />
+    <meta property="og:image" content="/assets/brand/logo-og.jpg" />
+    <meta property="og:image:alt" content="الشعار الرسمي لأحمد الجزار" />
+
+    <!-- Twitter / X Card -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta
+      name="twitter:title"
+      content="أحمد الجزار — إخراج الكتب والمناهج وبناء المنصات والتطبيقات"
+    />
+    <meta
+      name="twitter:description"
+      content="معرض أعمال أحمد الجزار في تصميم الكتب والمذكرات وتطوير المواقع والتطبيقات."
+    />
+    <meta name="twitter:image" content="/assets/brand/logo-og.jpg" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Tajawal:wght@400;500;700;800&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

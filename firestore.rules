@@ -1,0 +1,267 @@
+rules_version = '2';
+
+// ============================================================================
+// Assumed Data Model — Ahmed Elgazar Portfolio
+// ============================================================================
+//
+// Collection: portfolio_items
+// Document ID: {itemId} (Firestore auto-ID, UUID, or seed identifier)
+// Fields:
+//   - id: string (optional, 1..128 chars, immutable once set)
+//   - title: string (required, 1..200 chars)
+//   - subtitle: string | null (optional, <= 300 chars)
+//   - category: string (required, enum: 'books' | 'websites' | 'apps' | 'social-media')
+//   - description: string (required, 0..4000 chars)
+//   - coverImage: string (required, 1..2048 chars, https:// | http:// | /assets/...)
+//   - gallery: list<map> (required, <= 50 items; each item: { id, url, title, caption? })
+//   - liveUrl: string | null (optional, <= 2048 chars, https:// | http:// or '')
+//   - deviceType: string | null (optional, enum: 'browser' | 'phone')
+//   - clientName: string | null (optional, <= 200 chars)
+//   - year: string | null (optional, <= 20 chars)
+//   - featured: bool (required)
+//   - sortOrder: number (required, -10^13 .. 10^13)
+//   - createdAt: timestamp | string (optional, ISO 8601 if string, immutable once set)
+//   - updatedAt: timestamp | string (optional, ISO 8601 if string)
+//
+// Collection: client_reviews
+// Document ID: {reviewId} (Firestore auto-ID, UUID, or seed identifier)
+// Fields:
+//   - id: string (optional, 1..128 chars, immutable once set)
+//   - clientName: string (required, 1..150 chars)
+//   - clientRole: string | null (optional, <= 200 chars)
+//   - projectName: string (required, 1..200 chars)
+//   - category: string (required, enum: 'books' | 'websites' | 'apps' | 'social-media')
+//   - reviewText: string (required, 1..3000 chars)
+//   - screenshotImage: string | null (optional, <= 2048 chars, https:// | http:// | /assets/... or '')
+//   - sortOrder: number (required, -10^13 .. 10^13)
+//   - createdAt: timestamp | string (optional, ISO 8601 if string, immutable once set)
+//   - updatedAt: timestamp | string (optional, ISO 8601 if string)
+//
+// Security Notes:
+//   - Public read access is explicitly granted only on `portfolio_items` and
+//     `client_reviews` (public showcase content without private PII).
+//   - Admin writes currently rely on `request.auth != null` (matching
+//     `storage.rules`), assuming self-service sign-up is disabled in Firebase
+//     Authentication. Before broad production rollout, consider tightening
+//     `isAdmin()` to verify a custom claim (`request.auth.token.admin == true`)
+//     or a verified admin email.
+// ============================================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ========================================================================
+    // Helper Functions
+    // ========================================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isAuthenticated();
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function validStringLength(data, field, minLen, maxLen) {
+      return data[field] is string &&
+        data[field].size() >= minLen &&
+        data[field].size() <= maxLen;
+    }
+
+    function isValidOptionalString(data, field, maxLen) {
+      return !(field in data) ||
+        data[field] == null ||
+        (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isValidUrl(url) {
+      return url is string &&
+        url.size() > 0 &&
+        url.size() <= 2048 &&
+        (url.matches("^https://.*") || url.matches("^http://.*"));
+    }
+
+    function isValidImageRef(src) {
+      return src is string &&
+        src.size() > 0 &&
+        src.size() <= 2048 &&
+        (src.matches("^https://.*") ||
+         src.matches("^http://.*") ||
+         (src.matches("^/assets/[^?#]+$") && !src.matches(".*\\.\\..*")));
+    }
+
+    function isValidDateString(dateStr) {
+      return dateStr is string &&
+        dateStr.size() >= 19 &&
+        dateStr.size() <= 40 &&
+        dateStr.matches("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}.*Z?$");
+    }
+
+    function isValidOptionalTimestampOrDate(data, field) {
+      return !(field in data) ||
+        data[field] is timestamp ||
+        isValidDateString(data[field]);
+    }
+
+    function isImmutableIfPresent(field) {
+      return !(field in resource.data) ||
+        (field in request.resource.data &&
+         request.resource.data[field] == resource.data[field]);
+    }
+
+    function isValidCategory(category) {
+      return category is string &&
+        category in ['books', 'websites', 'apps', 'social-media'];
+    }
+
+    function isValidSortOrder(val) {
+      return val is number &&
+        val >= -10000000000000 &&
+        val <= 10000000000000;
+    }
+
+    function isValidList(listVal, maxSize) {
+      return listVal is list && listVal.size() <= maxSize;
+    }
+
+    // ========================================================================
+    // Domain Validators
+    // ========================================================================
+
+    function isValidGalleryPage(page) {
+      return page is map &&
+        page.keys().hasAll(['id', 'url', 'title']) &&
+        page.keys().hasOnly(['id', 'url', 'title', 'caption']) &&
+        validStringLength(page, 'id', 1, 128) &&
+        isValidImageRef(page.url) &&
+        validStringLength(page, 'title', 0, 200) &&
+        isValidOptionalString(page, 'caption', 500);
+    }
+
+    function isValidPortfolioItem(data) {
+      return hasRequiredFields([
+          'title',
+          'category',
+          'description',
+          'coverImage',
+          'gallery',
+          'featured',
+          'sortOrder'
+        ]) &&
+        hasOnlyAllowedFields([
+          'id',
+          'title',
+          'subtitle',
+          'category',
+          'description',
+          'coverImage',
+          'gallery',
+          'liveUrl',
+          'deviceType',
+          'clientName',
+          'year',
+          'featured',
+          'sortOrder',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        (!('id' in data) || validStringLength(data, 'id', 1, 128)) &&
+        validStringLength(data, 'title', 1, 200) &&
+        isValidOptionalString(data, 'subtitle', 300) &&
+        isValidCategory(data.category) &&
+        validStringLength(data, 'description', 0, 4000) &&
+        isValidImageRef(data.coverImage) &&
+        isValidList(data.gallery, 50) &&
+        (data.gallery.size() == 0 ||
+          (isValidGalleryPage(data.gallery[0]) &&
+           isValidGalleryPage(data.gallery[data.gallery.size() - 1]))) &&
+        (!('liveUrl' in data) ||
+         data.liveUrl == null ||
+         data.liveUrl == '' ||
+         isValidUrl(data.liveUrl)) &&
+        (!('deviceType' in data) ||
+         data.deviceType == null ||
+         data.deviceType in ['browser', 'phone']) &&
+        isValidOptionalString(data, 'clientName', 200) &&
+        isValidOptionalString(data, 'year', 20) &&
+        data.featured is bool &&
+        isValidSortOrder(data.sortOrder) &&
+        isValidOptionalTimestampOrDate(data, 'createdAt') &&
+        isValidOptionalTimestampOrDate(data, 'updatedAt');
+    }
+
+    function isValidClientReview(data) {
+      return hasRequiredFields([
+          'clientName',
+          'projectName',
+          'category',
+          'reviewText',
+          'sortOrder'
+        ]) &&
+        hasOnlyAllowedFields([
+          'id',
+          'clientName',
+          'clientRole',
+          'projectName',
+          'category',
+          'reviewText',
+          'screenshotImage',
+          'sortOrder',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        (!('id' in data) || validStringLength(data, 'id', 1, 128)) &&
+        validStringLength(data, 'clientName', 1, 150) &&
+        isValidOptionalString(data, 'clientRole', 200) &&
+        validStringLength(data, 'projectName', 1, 200) &&
+        isValidCategory(data.category) &&
+        validStringLength(data, 'reviewText', 1, 3000) &&
+        (!('screenshotImage' in data) ||
+         data.screenshotImage == null ||
+         data.screenshotImage == '' ||
+         isValidImageRef(data.screenshotImage)) &&
+        isValidSortOrder(data.sortOrder) &&
+        isValidOptionalTimestampOrDate(data, 'createdAt') &&
+        isValidOptionalTimestampOrDate(data, 'updatedAt');
+    }
+
+    // ========================================================================
+    // Collection Rules
+    // ========================================================================
+
+    // Public portfolio showcase items; authenticated admin writes with schema validation
+    match /portfolio_items/{itemId} {
+      allow read: if true;
+      allow create: if isAdmin() && isValidPortfolioItem(request.resource.data);
+      allow update: if isAdmin() &&
+        isValidPortfolioItem(request.resource.data) &&
+        isImmutableIfPresent('id') &&
+        isImmutableIfPresent('createdAt');
+      allow delete: if isAdmin();
+    }
+
+    // Public client reviews & WhatsApp feedback; authenticated admin writes with schema validation
+    match /client_reviews/{reviewId} {
+      allow read: if true;
+      allow create: if isAdmin() && isValidClientReview(request.resource.data);
+      allow update: if isAdmin() &&
+        isValidClientReview(request.resource.data) &&
+        isImmutableIfPresent('id') &&
+        isImmutableIfPresent('createdAt');
+      allow delete: if isAdmin();
+    }
+
+    // Explicit default deny for any other collection or subcollection
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

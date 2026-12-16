@@ -1,0 +1,23 @@
+# Dependencies & Build Outputs
+node_modules/
+dist/
+dist-ssr/
+*.local
+*.tsbuildinfo
+
+# Local Environment Variables (NEVER commit secrets or API keys)
+.env
+.env.*
+!.env.example
+
+# Firebase Local Cache & Logs
+.firebase/
+firebase-debug.log*
+firestore-debug.log*
+storage-debug.log*
+
+# Editor & OS Files
+.vscode/*
+!.vscode/extensions.json
+.DS_Store
+Thumbs.db
